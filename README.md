@@ -108,7 +108,7 @@ The salt is stored in the clear as the first 16 bytes — it is not secret; it o
 |---|---|
 | Language | Python 3.8+ (standard library: `zipfile`, `hashlib`, `json`, `threading`, `pathlib`) |
 | GUI | Tkinter (`ttk` notebook, progress bar, file dialogs) — ships with Python |
-| Cryptography | `cryptography` ≥ 42.0.0 — Fernet (AES-128-CBC + HMAC-SHA256) and PBKDF2HMAC |
+| Cryptography | `cryptography` ≥ 42.0.4 — Fernet (AES-128-CBC + HMAC-SHA256) and PBKDF2HMAC |
 | Integrity | SHA-256 manifest (`foldcrypt-manifest.json`, format version 1) embedded in the encrypted archive |
 | Tests | stdlib `unittest` — 11 headless tests, no GUI required |
 | License | MIT |
