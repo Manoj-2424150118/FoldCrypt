@@ -1,7 +1,8 @@
 # FoldCrypt runtime dependencies
 # Tkinter is part of the Python standard library — the only third-party
 # package FoldCrypt needs is `cryptography` (Fernet + PBKDF2HMAC).
-# Floor raised to 42.0.4: CVE-2024-12797 (RFC7250 raw-public-key TLS handshake)
-# was fixed in 42.0.4. FoldCrypt itself uses only Fernet + PBKDF2HMAC, never
-# TLS, so this is a hygiene floor, not a fix for an exercised path.
+# Floor is 51.0.1 (raised by Dependabot from 42.0.4, which had fixed
+# CVE-2024-12797, the RFC7250 raw-public-key TLS handshake flaw). FoldCrypt
+# itself uses only Fernet + PBKDF2HMAC, never TLS, so this is a hygiene
+# floor, not a fix for an exercised path.
 cryptography>=51.0.1
