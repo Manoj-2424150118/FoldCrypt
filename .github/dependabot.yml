@@ -1,0 +1,14 @@
+version: 2
+updates:
+  # Supply chain: the single runtime dependency (cryptography, floored
+  # at 42.0.4 for CVE-2024-12797) in requirements.txt, plus the GitHub
+  # Actions workflow. Dependabot opens PRs for updates; the Tests
+  # workflow verifies them.
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
