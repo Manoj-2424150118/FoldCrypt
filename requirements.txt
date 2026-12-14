@@ -4,4 +4,4 @@
 # Floor raised to 42.0.4: CVE-2024-12797 (RFC7250 raw-public-key TLS handshake)
 # was fixed in 42.0.4. FoldCrypt itself uses only Fernet + PBKDF2HMAC, never
 # TLS, so this is a hygiene floor, not a fix for an exercised path.
-cryptography>=42.0.4
+cryptography>=51.0.1
