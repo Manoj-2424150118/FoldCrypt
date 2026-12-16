@@ -85,6 +85,45 @@ class TestLockUnlockRoundTrip(unittest.TestCase):
         self.assertTrue(copy.is_file())
         self.assertFalse((self.tmp / "copy").exists())
 
+    def test_unlock_refuses_when_destination_folder_exists(self):
+        main.lock_folder(self.src, "correct horse", _noop)
+        locked = self._locked_file()
+        # A different folder now occupies the restore destination.
+        self.src.mkdir()
+        (self.src / "keep.txt").write_text("do not overwrite")
+        with self.assertRaises(Exception) as ctx:
+            main.unlock_file(locked, "correct horse", _noop)
+        self.assertIn("already exists", str(ctx.exception))
+        self.assertTrue(locked.is_file())  # locked file kept for retry
+        self.assertEqual((self.src / "keep.txt").read_text(),
+                         "do not overwrite")
+
+    def test_tampered_ciphertext_refused_and_locked_file_kept(self):
+        main.lock_folder(self.src, "correct horse", _noop)
+        locked = self._locked_file()
+        blob = bytearray(locked.read_bytes())
+        blob[-1] ^= 0xFF  # flip a byte inside the Fernet token
+        locked.write_bytes(bytes(blob))
+        with self.assertRaises(Exception) as ctx:
+            main.unlock_file(locked, "correct horse", _noop)
+        self.assertIn("Incorrect password", str(ctx.exception))
+        self.assertTrue(locked.is_file())
+        self.assertFalse((self.tmp / "secret").exists())
+
+    def test_empty_folder_round_trip(self):
+        empty = self.tmp / "empty"
+        empty.mkdir()
+        main.lock_folder(empty, "correct horse", _noop)
+        name = ".empty.fsl" if os.name != "nt" else "empty.fsl"
+        locked = self.tmp / name
+        self.assertTrue(locked.is_file())
+        self.assertFalse(empty.exists())
+
+        main.unlock_file(locked, "correct horse", _noop)
+        self.assertTrue(empty.is_dir())
+        self.assertEqual(list(empty.iterdir()), [])
+        self.assertFalse(locked.exists())
+
     def test_lock_refuses_when_locked_file_exists(self):
         main.lock_folder(self.src, "correct horse", _noop)
         # Recreate a source folder with the same name and lock again.
