@@ -7,7 +7,7 @@ and the CI workflow (`.github/workflows/tests.yml`).
 
 ## Setup
 
-- **Python 3.8+**, with Tkinter (ships with standard python.org installs
+- **Python 3.9+**, with Tkinter (ships with standard python.org installs
   and most OS Pythons).
 - The only third-party dependency is `cryptography` (Fernet + PBKDF2HMAC),
   declared in `requirements.txt`:

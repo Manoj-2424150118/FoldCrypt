@@ -8,11 +8,11 @@
 
 FoldCrypt is a cross-platform desktop locker written in Python. It does not rely on folder permissions or hidden-folder tricks: the folder is archived, the archive is encrypted with **Fernet** (AES-128-CBC + HMAC-SHA256) under a key derived from your password with **PBKDF2-HMAC-SHA256 (480,000 iterations, fresh 16-byte random salt per lock)**, and a **SHA-256 integrity manifest** of every file is embedded inside the encrypted archive. On unlock, the restored folder is re-hashed against that manifest — if anything is missing, changed or unexpected, FoldCrypt fails loudly and keeps the `.fsl` instead of handing back a subtly wrong folder with a "success" message.
 
-**Repository:** [github.com/Manoj-2424150118/FoldCrypt](https://github.com/Manoj-2424150118/FoldCrypt) · **License:** MIT · **Platforms:** Windows, Linux, macOS (Python 3.8+)
+**Repository:** [github.com/Manoj-2424150118/FoldCrypt](https://github.com/Manoj-2424150118/FoldCrypt) · **License:** MIT · **Platforms:** Windows, Linux, macOS (Python 3.9+)
 
 <p align="center"><img src="docs/foldcrypt-ui.png" alt="The FoldCrypt desktop app" width="620"/></p>
 
-![Python](https://img.shields.io/badge/Python-3.8+-3776AB?logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.9+-3776AB?logo=python&logoColor=white)
 ![Cryptography](https://img.shields.io/badge/Cryptography-Fernet%20·%20PBKDF2-2f6f4e)
 ![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
 
@@ -106,7 +106,7 @@ The salt is stored in the clear as the first 16 bytes — it is not secret; it o
 
 | Layer | Technology |
 |---|---|
-| Language | Python 3.8+ (standard library: `zipfile`, `hashlib`, `json`, `threading`, `pathlib`) |
+| Language | Python 3.9+ (standard library: `zipfile`, `hashlib`, `json`, `threading`, `pathlib`) |
 | GUI | Tkinter (`ttk` notebook, progress bar, file dialogs) — ships with Python |
 | Cryptography | `cryptography` ≥ 51.0.1 — Fernet (AES-128-CBC + HMAC-SHA256) and PBKDF2HMAC |
 | Integrity | SHA-256 manifest (`foldcrypt-manifest.json`, format version 1) embedded in the encrypted archive |
@@ -119,7 +119,7 @@ The salt is stored in the clear as the first 16 bytes — it is not secret; it o
 
 ### Prerequisites
 
-- Python 3.8 or higher, with Tkinter (included in standard python.org and most OS Python installs).
+- Python 3.9 or higher (the `cryptography>=51.0.1` floor in `requirements.txt` requires 3.9+), with Tkinter (included in standard python.org and most OS Python installs).
 - The only third-party dependency is `cryptography`, declared in `requirements.txt`.
 
 ### Install
