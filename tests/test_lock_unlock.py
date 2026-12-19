@@ -135,3 +135,38 @@ class TestLockUnlockRoundTrip(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestTempFilesDoNotClobberUserFiles(unittest.TestCase):
+    """Lock/unlock temp zips must use unique names.
+
+    Regression: the predictable "<folder>_temp.zip" / "temp_extract.zip"
+    names overwrote — and then deleted — a user's own file sharing that
+    name, and a mid-lock failure left a plaintext zip behind.
+    """
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="foldcrypt-test-"))
+        self.src = self.tmp / "secret"
+        self.src.mkdir()
+        (self.src / "hello.txt").write_text("hello foldcrypt\n")
+        self.bystanders = {
+            self.tmp / "secret_temp.zip": b"user's own archive - lock",
+            self.tmp / "temp_extract.zip": b"user's own archive - unlock",
+        }
+        for path, content in self.bystanders.items():
+            path.write_bytes(content)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_bystander_files_survive_round_trip_and_no_temp_left(self):
+        main.lock_folder(self.src, "pw", _noop)
+        name = ".secret.fsl" if os.name != "nt" else "secret.fsl"
+        main.unlock_file(self.tmp / name, "pw", _noop)
+        self.assertEqual((self.src / "hello.txt").read_text(), "hello foldcrypt\n")
+        for path, content in self.bystanders.items():
+            self.assertEqual(path.read_bytes(), content)
+        leftovers = [p.name for p in self.tmp.iterdir()
+                     if p.name.endswith(".zip.tmp")]
+        self.assertEqual(leftovers, [])

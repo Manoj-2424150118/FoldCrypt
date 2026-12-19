@@ -15,6 +15,7 @@ import shutil
 import base64
 import hashlib
 import json
+import tempfile
 import threading
 import zipfile
 import tkinter as tk
@@ -185,39 +186,48 @@ def lock_folder(source_folder: Path, password: str, update_progress):
     if (source_folder / MANIFEST_NAME).is_file():
         raise Exception(f"'{MANIFEST_NAME}' is reserved for FoldCrypt's integrity manifest. Please rename that file in the folder and try again.")
 
-    update_progress(15, "Zipping folder (This may take a moment)...")
-    temp_zip = parent_dir / f"{folder_name}_temp.zip"
-    shutil.make_archive(
-        base_name=str(parent_dir / f"{folder_name}_temp"),
-        format='zip',
-        root_dir=source_folder
-    )
+    # Unique temp file in the same directory: a predictable name such as
+    # "<folder>_temp.zip" would overwrite (then delete) a user's own file
+    # that happens to share it, and a failure mid-lock must not leave a
+    # plaintext zip of the folder behind.
+    fd, temp_name = tempfile.mkstemp(
+        dir=parent_dir, prefix=f".{folder_name}-", suffix=".zip.tmp")
+    os.close(fd)
+    temp_zip = Path(temp_name)
+    try:
+        update_progress(15, "Zipping folder (This may take a moment)...")
+        update_progress(30, "Building integrity manifest...")
+        manifest = build_manifest(source_folder)
+        with zipfile.ZipFile(temp_zip, "w", zipfile.ZIP_DEFLATED) as zf:
+            for path in sorted(source_folder.rglob("*")):
+                rel = path.relative_to(source_folder).as_posix()
+                if path.is_dir():
+                    zf.writestr(rel + "/", "")
+                elif path.is_file():
+                    zf.write(path, rel)
+            zf.writestr(MANIFEST_NAME, json.dumps(manifest, indent=1, sort_keys=True))
 
-    update_progress(30, "Building integrity manifest...")
-    manifest = build_manifest(source_folder)
-    with zipfile.ZipFile(temp_zip, "a") as zf:
-        zf.writestr(MANIFEST_NAME, json.dumps(manifest, indent=1, sort_keys=True))
+        update_progress(40, "Generating secure key...")
+        salt = os.urandom(16)
+        key = get_key(password, salt)
+        f = Fernet(key)
 
-    update_progress(40, "Generating secure key...")
-    salt = os.urandom(16)
-    key = get_key(password, salt)
-    f = Fernet(key)
-    
-    update_progress(50, "Encrypting files... (Please wait)")
-    with open(temp_zip, 'rb') as zf:
-        data = zf.read()
-        
-    encrypted_data = f.encrypt(data)
-    
-    update_progress(80, "Writing secured file...")
-    with open(output_file, 'wb') as lf:
-        lf.write(salt)
-        lf.write(encrypted_data)
-        
+        update_progress(50, "Encrypting files... (Please wait)")
+        with open(temp_zip, 'rb') as zf:
+            data = zf.read()
+
+        encrypted_data = f.encrypt(data)
+
+        update_progress(80, "Writing secured file...")
+        with open(output_file, 'wb') as lf:
+            lf.write(salt)
+            lf.write(encrypted_data)
+    finally:
+        temp_zip.unlink(missing_ok=True)
+
     hide_file(output_file)
-    
+
     update_progress(95, "Cleaning up original files...")
-    os.remove(temp_zip)
     shutil.rmtree(source_folder)
     
     if os.name == 'nt':
@@ -265,33 +275,38 @@ def unlock_file(source_file: Path, password: str, update_progress):
         raise Exception("Incorrect password. Access Denied.")
     
     update_progress(75, "Extracting restored files...")
-    temp_zip = parent_dir / "temp_extract.zip"
-    with open(temp_zip, 'wb') as tz:
-        tz.write(decrypted_data)
-        
-    os.makedirs(dest_folder)
-    shutil.unpack_archive(temp_zip, extract_dir=dest_folder, format='zip')
+    # Unique temp name, as in lock_folder: never overwrite or delete a
+    # user's own "temp_extract.zip", and never leave decrypted plaintext
+    # behind on a failure path.
+    fd, temp_name = tempfile.mkstemp(
+        dir=parent_dir, prefix=f".{folder_name}-", suffix=".zip.tmp")
+    temp_zip = Path(temp_name)
+    try:
+        with os.fdopen(fd, 'wb') as tz:
+            tz.write(decrypted_data)
 
-    update_progress(85, "Verifying file integrity...")
-    manifest_path = dest_folder / MANIFEST_NAME
-    if manifest_path.is_file():
-        try:
-            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-            problems = verify_extracted(dest_folder, manifest)
-        except Exception:
-            os.remove(temp_zip)
-            raise Exception("Integrity manifest could not be read or verified — the restored folder cannot be trusted. The locked file has been kept.")
-        manifest_path.unlink()
-        if problems:
-            os.remove(temp_zip)
-            shown = "; ".join(problems[:5])
-            more = f" (+{len(problems) - 5} more)" if len(problems) > 5 else ""
-            raise Exception(f"Integrity check FAILED — restored files do not match what was locked: {shown}{more}. The locked file has been kept; do not rely on the restored copy.")
-    else:
-        update_progress(88, "Legacy archive (no integrity manifest) — skipping verification.")
+        os.makedirs(dest_folder)
+        shutil.unpack_archive(temp_zip, extract_dir=dest_folder, format='zip')
+
+        update_progress(85, "Verifying file integrity...")
+        manifest_path = dest_folder / MANIFEST_NAME
+        if manifest_path.is_file():
+            try:
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                problems = verify_extracted(dest_folder, manifest)
+            except Exception:
+                raise Exception("Integrity manifest could not be read or verified — the restored folder cannot be trusted. The locked file has been kept.")
+            manifest_path.unlink()
+            if problems:
+                shown = "; ".join(problems[:5])
+                more = f" (+{len(problems) - 5} more)" if len(problems) > 5 else ""
+                raise Exception(f"Integrity check FAILED — restored files do not match what was locked: {shown}{more}. The locked file has been kept; do not rely on the restored copy.")
+        else:
+            update_progress(88, "Legacy archive (no integrity manifest) — skipping verification.")
+    finally:
+        temp_zip.unlink(missing_ok=True)
 
     update_progress(95, "Cleaning up...")
-    os.remove(temp_zip)
     os.remove(source_file)
     
     if os.name == 'nt':
