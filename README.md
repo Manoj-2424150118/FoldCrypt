@@ -153,12 +153,12 @@ The cryptographic core is tested headlessly — no GUI is launched:
 
 ```bash
 pip install -r requirements.txt
-python -m unittest discover -s tests -v    # 11 tests
+python -m unittest discover -s tests -v    # 15 tests
 ```
 
 | Test file | Covers |
 |---|---|
-| `tests/test_lock_unlock.py` (5 tests) | Key derivation (deterministic per password+salt, salt/password sensitivity, 32-byte key); full lock→unlock round-trip restoring exact bytes; wrong password refused with the `.fsl` kept; lock refused when a `.fsl` already exists |
+| `tests/test_lock_unlock.py` (9 tests) | Key derivation (deterministic per password+salt, salt/password sensitivity, 32-byte key); full lock→unlock round-trip restoring exact bytes (including an empty folder); wrong password and tampered ciphertext refused with the `.fsl` kept; lock refused when a `.fsl` already exists; unlock refused when the destination folder exists; bystander files survive a round-trip with no temp files left behind |
 | `tests/test_integrity_manifest.py` (6 tests) | Manifest build/verify units; tampered, missing and unexpected-extra file detection; reserved manifest-name refusal; full round-trip leaving no manifest behind; legacy (pre-manifest) archives still unlock |
 
 ---
